@@ -11,6 +11,26 @@ $action = (string) ($input['action'] ?? $_GET['action'] ?? '');
 $db = get_db();
 
 // Public auth endpoints
+if ($action === 'setup_initial_admin') {
+    if ($method !== 'POST') {
+        json_response(['error' => 'POST erforderlich.'], 405);
+    }
+    $count = (int) $db->query('SELECT COUNT(*) FROM admins')->fetchColumn();
+    if ($count > 0) {
+        json_response(['error' => 'Ersteinrichtung wurde bereits abgeschlossen.'], 403);
+    }
+    $username = trim((string) ($input['username'] ?? 'admin'));
+    $displayName = trim((string) ($input['display_name'] ?? 'Ausstellungsleitung'));
+    $password = (string) ($input['password'] ?? '');
+    if (!preg_match('/^[a-zA-Z0-9_.-]{3,32}$/', $username) || strlen($password) < 8) {
+        json_response(['error' => 'Benutzername (3–32 Zeichen) und Passwort (min. 8 Zeichen) erforderlich.'], 400);
+    }
+    $stmt = $db->prepare('INSERT INTO admins (username, display_name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)');
+    $stmt->execute([$username, $displayName, password_hash($password, PASSWORD_DEFAULT), 'superadmin', gmdate('c')]);
+    $admin = login_admin($username, $password);
+    json_response(['ok' => true, 'admin' => $admin, 'csrf_token' => csrf_token()], 201);
+}
+
 if ($action === 'login') {
     if ($method !== 'POST') {
         json_response(['error' => 'POST erforderlich.'], 405);

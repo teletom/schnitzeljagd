@@ -142,19 +142,4 @@ function init_schema(PDO $pdo): void
         CREATE INDEX IF NOT EXISTS idx_selfies_session ON selfies(session_id);
         CREATE INDEX IF NOT EXISTS idx_exhibits_panel ON exhibits(panel_number, image_slot);
     ");
-
-    // Seed initial admin if none exists yet
-    $adminCount = (int) $pdo->query('SELECT COUNT(*) FROM admins')->fetchColumn();
-    if ($adminCount === 0) {
-        $stmt = $pdo->prepare(
-            'INSERT INTO admins (username, display_name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)'
-        );
-        $stmt->execute([
-            'admin',
-            'Ausstellungsleitung (AK Kärnten)',
-            password_hash('zeitreise2026', PASSWORD_DEFAULT),
-            'superadmin',
-            gmdate('c'),
-        ]);
-    }
 }

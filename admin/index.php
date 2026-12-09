@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/bootstrap.php';
 
 $admin = current_admin();
+$needsSetup = !$admin && ((int) get_db()->query('SELECT COUNT(*) FROM admins')->fetchColumn() === 0);
 $base = base_path();
 $csrf = $admin ? csrf_token() : '';
 ?>
@@ -36,7 +37,30 @@ $csrf = $admin ? csrf_token() : '';
       </nav>
     </header>
 
-    <?php if (!$admin): ?>
+    <?php if ($needsSetup): ?>
+      <main class="aq-card">
+        <h2 style="margin-top:0;">Ersteinrichtung – Admin-Konto anlegen</h2>
+        <p style="font-size:.9rem; color:var(--aq-muted);">
+          Es existiert noch kein Admin-Konto. Lege jetzt den ersten Superadmin-Zugang fest.
+        </p>
+        <div id="login-msg"></div>
+        <form id="form-setup">
+          <label>
+            Benutzername
+            <input type="text" name="username" required value="admin">
+          </label>
+          <label>
+            Anzeigename
+            <input type="text" name="display_name" required value="Ausstellungsleitung">
+          </label>
+          <label>
+            Passwort (mind. 8 Zeichen)
+            <input type="password" name="password" minlength="8" autocomplete="new-password" required>
+          </label>
+          <button type="submit" style="width:100%;">Admin-Konto erstellen &amp; anmelden</button>
+        </form>
+      </main>
+    <?php elseif (!$admin): ?>
       <main class="aq-card">
         <h2 style="margin-top:0;">Admin-Anmeldung</h2>
         <p style="font-size:.9rem; color:var(--aq-muted);">
@@ -46,17 +70,14 @@ $csrf = $admin ? csrf_token() : '';
         <form id="form-login">
           <label>
             Benutzername
-            <input type="text" name="username" autocomplete="username" required value="admin">
+            <input type="text" name="username" autocomplete="username" required>
           </label>
           <label>
             Passwort
             <input type="password" name="password" autocomplete="current-password" required placeholder="Passwort eingeben">
           </label>
-          <button type="submit" style="width:100%;">Anmelden</button>
+          <button type="submit" style="width:100%; margin-bottom:0;">Anmelden</button>
         </form>
-        <p style="font-size:.8rem; color:var(--aq-muted); margin-bottom:0;">
-          Erstzugang (falls noch nicht geändert): <code>admin</code> / <code>zeitreise2026</code> – bitte nach dem Login im Bereich „Multi-Admin“ ändern!
-        </p>
       </main>
     <?php else: ?>
       <main>
@@ -188,21 +209,43 @@ $csrf = $admin ? csrf_token() : '';
     }
 
     if (!IS_AUTH) {
-      document.getElementById('form-login').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const fd = new FormData(e.currentTarget);
-        const msg = document.getElementById('login-msg');
-        try {
-          await api('api/admin.php', {
-            action: 'login',
-            username: fd.get('username'),
-            password: fd.get('password'),
-          });
-          location.reload();
-        } catch (err) {
-          msg.innerHTML = `<div class="aq-alert aq-alert-error">${esc(err.message)}</div>`;
-        }
-      });
+      const setupForm = document.getElementById('form-setup');
+      if (setupForm) {
+        setupForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.currentTarget);
+          const msg = document.getElementById('login-msg');
+          try {
+            await api('api/admin.php', {
+              action: 'setup_initial_admin',
+              username: fd.get('username'),
+              display_name: fd.get('display_name'),
+              password: fd.get('password'),
+            });
+            location.reload();
+          } catch (err) {
+            msg.innerHTML = `<div class="aq-alert aq-alert-error">${esc(err.message)}</div>`;
+          }
+        });
+      }
+      const loginForm = document.getElementById('form-login');
+      if (loginForm) {
+        loginForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.currentTarget);
+          const msg = document.getElementById('login-msg');
+          try {
+            await api('api/admin.php', {
+              action: 'login',
+              username: fd.get('username'),
+              password: fd.get('password'),
+            });
+            location.reload();
+          } catch (err) {
+            msg.innerHTML = `<div class="aq-alert aq-alert-error">${esc(err.message)}</div>`;
+          }
+        });
+      }
     } else {
       document.getElementById('btn-logout').addEventListener('click', async () => {
         await api('api/admin.php', { action: 'logout' });
