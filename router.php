@@ -6,8 +6,9 @@ $uriPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
 // Mirror .htaccess restrictions locally
 if (
-    preg_match('#^/(data|deploy)(/|$)#', $uriPath) ||
+    preg_match('#^/(data|deploy|includes)(/|$)#', $uriPath) ||
     preg_match('#/\.#', $uriPath) ||
+    preg_match('#^/uploads/.*\.(php|phtml|phar)$#i', $uriPath) ||
     preg_match('#\.(sqlite|sqlite3|sqlite-wal|sqlite-shm|db|htpasswd)$#i', $uriPath) ||
     $uriPath === '/router.php' ||
     $uriPath === '/config.local.php'
@@ -21,6 +22,11 @@ if (
 $filePath = __DIR__ . $uriPath;
 if ($uriPath !== '/' && is_file($filePath)) {
     return false;
+}
+
+if ($uriPath === '/admin' || $uriPath === '/admin/') {
+    require __DIR__ . '/admin/index.php';
+    return;
 }
 
 require __DIR__ . '/index.php';

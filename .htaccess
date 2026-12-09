@@ -1,13 +1,17 @@
 Options -Indexes
 
-# Block direct HTTP access to runtime database directory and hidden/config files
+# Block direct HTTP access to runtime database directory, internal PHP includes, and hidden/config files
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^data(/|$) - [F,L]
-    RewriteRule ^deploy(/|$) - [F,L]
+    RewriteRule ^(data|deploy|includes)(/|$) - [F,L]
     RewriteRule ^\. - [F,L]
 </IfModule>
 
 <FilesMatch "(^\.|config\.local\.php$|\.sqlite.*$|\.htpasswd$|router\.php$)">
     Require all denied
 </FilesMatch>
+
+# Prevent execution of PHP inside uploads/
+<IfModule mod_rewrite.c>
+    RewriteRule ^uploads/.*\.(php|phtml|phar)$ - [F,L]
+</IfModule>
