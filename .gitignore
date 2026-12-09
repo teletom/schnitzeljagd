@@ -1,0 +1,22 @@
+# Runtime data & SQLite databases
+data/
+uploads/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+
+# Server secrets & local configuration
+.env
+.env.*
+config.local.php
+.htpasswd
+sftp.json
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

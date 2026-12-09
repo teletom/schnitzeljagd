@@ -1,0 +1,124 @@
+name: Lint & Deploy to Hoststar (SFTP)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hoststar-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lint:
+    name: PHP 8.4 Syntax Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: none
+
+      - name: Lint all PHP files
+        run: |
+          shopt -s globstar nullglob
+          files=(**/*.php)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "Keine PHP-Dateien zum Prüfen gefunden."
+            exit 0
+          fi
+          for file in "${files[@]}"; do
+            php -l "$file"
+          done
+
+  deploy:
+    name: Deploy via Hoststar SFTP
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Validate required secrets
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_REMOTE_PATH: ${{ secrets.FTP_REMOTE_PATH }}
+        run: |
+          missing=()
+          [ -z "$FTP_SERVER" ] && missing+=("FTP_SERVER")
+          [ -z "$FTP_USERNAME" ] && missing+=("FTP_USERNAME")
+          [ -z "$FTP_PASSWORD" ] && missing+=("FTP_PASSWORD")
+          [ -z "$FTP_REMOTE_PATH" ] && missing+=("FTP_REMOTE_PATH")
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Fehlende GitHub Repository Secrets: ${missing[*]}"
+            exit 1
+          fi
+          echo "Alle Pflicht-Secrets sind gesetzt."
+
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Deploy files via SFTP (Port 5544)
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_REMOTE_PATH: ${{ secrets.FTP_REMOTE_PATH }}
+        run: |
+          set -euo pipefail
+
+          # Hostname normalisieren (Protokoll, Pfad und Port entfernen)
+          HOST="$FTP_SERVER"
+          HOST="${HOST#*://}"
+          HOST="${HOST%%/*}"
+          HOST="${HOST%%:*}"
+
+          # Zielpfad normalisieren (ohne abschließenden Slash)
+          REMOTE_DIR="${FTP_REMOTE_PATH%/}"
+          if [ -z "$HOST" ] || [ -z "$REMOTE_DIR" ]; then
+            echo "::error::FTP_SERVER oder FTP_REMOTE_PATH ist nach Normalisierung leer."
+            exit 1
+          fi
+
+          lftp <<EOF
+          set cmd:fail-exit yes
+          set net:timeout 20
+          set net:max-retries 3
+          set xfer:clobber yes
+          set sftp:auto-confirm yes
+          set sftp:connect-program "ssh -a -x -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o StrictHostKeyChecking=no"
+          open --env-password -u "$FTP_USERNAME" "sftp://$HOST:5544"
+          mkdir -fp "$REMOTE_DIR"
+          cd "$REMOTE_DIR"
+          mkdir -fp data
+          mkdir -fp uploads/exhibits
+          mkdir -fp uploads/selfies
+          put deploy/data.htaccess -o data/.htaccess
+          mirror -R --delete --verbose \
+            --exclude '^\.git/' \
+            --exclude '^\.github/' \
+            --exclude '^\.gitignore$' \
+            --exclude '(^|/)\.vscode/' \
+            --exclude 'sftp\.json$' \
+            --exclude '^README\.md$' \
+            --exclude '^DOCS\.md$' \
+            --exclude '^router\.php$' \
+            --exclude '^deploy/' \
+            --exclude '(^|/)\.env' \
+            --exclude 'config\.local\.php$' \
+            --exclude '\.htpasswd$' \
+            --exclude '^data/' \
+            --exclude '^uploads/' \
+            --exclude '.*\.sqlite' \
+            --exclude '.*\.sqlite-wal' \
+            --exclude '.*\.sqlite-shm' \
+            . .
+          bye
+          EOF
