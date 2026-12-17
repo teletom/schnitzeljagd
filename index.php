@@ -28,10 +28,13 @@ $base = base_path();
           <small>Zeitreise Arbeit · AK Kärnten</small>
         </div>
       </a>
-      <a href="<?= h(app_url('admin/index.php')) ?>" class="aq-pill" style="text-decoration:none;">Admin</a>
+      <div style="display:flex; gap:.4rem; align-items:center;">
+        <button type="button" id="btn-a11y-font" class="aq-a11y-btn" aria-pressed="false" title="Größere Schrift umschalten">A+</button>
+        <button type="button" id="btn-a11y-contrast" class="aq-a11y-btn" aria-pressed="false" title="Hohen Kontrast umschalten">◐</button>
+      </div>
     </header>
 
-    <main id="aq-app">
+    <main id="aq-app" aria-live="polite">
       <article class="aq-card" aria-busy="true">Arbeitswelten-Quest wird geladen…</article>
     </main>
   </div>
@@ -39,6 +42,7 @@ $base = base_path();
   <script>
     window.AQUEST_BASE = <?= json_encode($base, JSON_UNESCAPED_SLASHES) ?>;
   </script>
+  <script src="<?= h(app_url('assets/js/vendor/qrcode.min.js')) ?>" defer></script>
   <script src="<?= h(app_url('assets/js/vendor/html5-qrcode.min.js')) ?>" defer></script>
   <script type="module" src="<?= h(app_url('assets/js/app.js')) ?>"></script>
 </body>

@@ -232,3 +232,51 @@ function h(string $value): string
 {
     return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 }
+
+function normalize_group_tag(string $raw): string
+{
+    $upper = mb_strtoupper(trim($raw), 'UTF-8');
+    $clean = preg_replace('/[^A-Z0-9ÄÖÜ]/u', '', $upper) ?? '';
+    $tag = mb_substr($clean, 0, 16, 'UTF-8');
+    return mb_strlen($tag, 'UTF-8') < 2 ? '' : $tag;
+}
+
+function random_team_name(): string
+{
+    $adjectives = [
+        'Flinke', 'Schlaue', 'Mutige', 'Wache',
+        'Goldene', 'Kärntner', 'Neugierige', 'Starke',
+    ];
+    $nouns = [
+        'Zeitfüchse', 'Zahnräder', 'Entdecker', 'Spürnasen',
+        'Uhrwerke', 'Kompasse', 'Tüftler', 'Werkbänke',
+    ];
+    return $adjectives[random_int(0, count($adjectives) - 1)] . ' ' . $nouns[random_int(0, count($nouns) - 1)];
+}
+
+/**
+ * Adds an exhibit to a team's route if not present, resets any other unlocked station,
+ * and marks the target exhibit as unlocked.
+ */
+function unlock_exhibit_for_team(PDO $db, int $teamId, int $exhibitId): void
+{
+    $stmt = $db->prepare('SELECT exhibit_order FROM teams WHERE id = ?');
+    $stmt->execute([$teamId]);
+    $orderJson = $stmt->fetchColumn();
+    $order = json_decode((string) $orderJson, true) ?: [];
+
+    if (!in_array($exhibitId, $order, true)) {
+        array_unshift($order, $exhibitId);
+        $db->prepare('UPDATE teams SET exhibit_order = ? WHERE id = ?')
+            ->execute([json_encode(array_values($order)), $teamId]);
+    }
+
+    $db->prepare("INSERT OR IGNORE INTO team_progress (team_id, exhibit_id, status) VALUES (?, ?, 'pending')")
+        ->execute([$teamId, $exhibitId]);
+
+    $db->prepare("UPDATE team_progress SET status = 'pending' WHERE team_id = ? AND status = 'unlocked' AND exhibit_id != ?")
+        ->execute([$teamId, $exhibitId]);
+
+    $db->prepare("UPDATE team_progress SET status = 'unlocked', unlocked_at = COALESCE(unlocked_at, ?) WHERE team_id = ? AND exhibit_id = ?")
+        ->execute([gmdate('c'), $teamId, $exhibitId]);
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aquest-shell-v1';
+const CACHE_NAME = 'aquest-shell-v2';
 const SHELL_ASSETS = [
   './assets/css/pico.min.css',
   './assets/css/app.css',
@@ -8,6 +8,7 @@ const SHELL_ASSETS = [
   './assets/js/selfie-studio.js',
   './assets/js/app.js',
   './assets/js/vendor/html5-qrcode.min.js',
+  './assets/js/vendor/qrcode.min.js',
   './assets/overlays/quest-frame.png',
   './assets/icons/icon-192.png',
   './assets/icons/icon.svg',

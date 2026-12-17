@@ -49,18 +49,18 @@ export class QuestSelfieStudio {
             <label>
               <input type="checkbox" id="aq-sf-optin" style="margin-top:.2rem;">
               <span>
-                <strong>Freiwillige Freigabe (Opt-in):</strong> Unser „Nachgestellt!“-Foto darf während dieser Session auf dem Beamer-Dashboard gezeigt werden. Alle Fotos werden nach Session-Ende automatisch gelöscht.
+                <strong>Foto für den Ausstellungs-Monitor freigeben (freiwillig):</strong> Unser „Nachgestellt!“-Foto darf in der Ausstellungs-Galerie gezeigt werden. Du kannst das Foto über „⬇ Speichern“ auch einfach nur auf dein eigenes Handy laden.
               </span>
             </label>
           </div>
         ` : `
           <p style="font-size:.82rem; color:var(--aq-muted); margin:.6rem 0;">
-            Hinweis: In diesem Modus werden Selfies nicht öffentlich auf dem Beamer angezeigt.
+            Hinweis: Eure Collage bleibt privat auf eurem Handy – ihr könnt sie über „⬇ Speichern“ direkt herunterladen.
           </p>
         `}
 
         <button type="button" id="aq-sf-submit" style="width:100%; margin-top:.4rem;">
-          ✅ Collage einreichen &amp; Punkte sammeln
+          ✅ Collage fertig &amp; Punkte sammeln
         </button>
       </div>
 

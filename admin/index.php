@@ -271,7 +271,7 @@ $csrf = $admin ? csrf_token() : '';
             <tr>
               <td><strong style="font-family:monospace; font-size:1.05rem;">${esc(s.code)}</strong></td>
               <td>${esc(s.title)}<div style="font-size:.75rem; color:var(--aq-muted);">${s.task_count} Stationen</div></td>
-              <td>${s.mode === 'free' ? 'Frei' : 'Gruppe'}</td>
+              <td>${s.mode === 'free' ? 'Frei' : (s.mode === 'self_group' ? 'Gruppe (selbst)' : 'Gruppe (Admin)')}</td>
               <td>${statusBadge}</td>
               <td>${s.team_count}</td>
               <td>${s.selfie_count}</td>

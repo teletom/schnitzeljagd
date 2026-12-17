@@ -142,4 +142,33 @@ function init_schema(PDO $pdo): void
         CREATE INDEX IF NOT EXISTS idx_selfies_session ON selfies(session_id);
         CREATE INDEX IF NOT EXISTS idx_exhibits_panel ON exhibits(panel_number, image_slot);
     ");
+
+    migrate_schema($pdo);
+}
+
+function migrate_schema(PDO $pdo): void
+{
+    $sessionCols = array_column(
+        $pdo->query('PRAGMA table_info(sessions)')->fetchAll(),
+        'name'
+    );
+    if (!in_array('group_tag', $sessionCols, true)) {
+        $pdo->exec('ALTER TABLE sessions ADD COLUMN group_tag TEXT DEFAULT NULL');
+    }
+    if (!in_array('is_public_join', $sessionCols, true)) {
+        $pdo->exec('ALTER TABLE sessions ADD COLUMN is_public_join INTEGER NOT NULL DEFAULT 1');
+    }
+    if (!in_array('creator_token', $sessionCols, true)) {
+        $pdo->exec('ALTER TABLE sessions ADD COLUMN creator_token TEXT DEFAULT NULL');
+    }
+
+    $selfieCols = array_column(
+        $pdo->query('PRAGMA table_info(selfies)')->fetchAll(),
+        'name'
+    );
+    if (!in_array('moderation_status', $selfieCols, true)) {
+        $pdo->exec("ALTER TABLE selfies ADD COLUMN moderation_status TEXT NOT NULL DEFAULT 'approved'");
+    }
+
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_sessions_group_tag ON sessions(group_tag, status, created_at)');
 }

@@ -2,12 +2,14 @@
 
 Kurzanleitung für Ausstellungsleitung, Kulturvermittlung und Lehrkräfte zur Verwaltung der **Arbeitswelten-Quest** (*„Zeitreise Arbeit“*, AK Kärnten).
 
+> **Hinweis zum Ausstellungsbetrieb:** Schulklassen und Besucher:innen können Gruppen auch völlig selbstständig ohne Admin-Login starten (per Klassen-Kürzel oder über „Neue Gruppe mit eigenem QR-Code erstellen“ direkt in der App). Der Admin-Bereich bleibt zusätzlich für kuratierte Führungen, das Beamer-Dashboard und die Verwaltung der 40 Exponate verfügbar.
+
 ---
 
 ## 1. Anmeldung & Multi-Admin-Verwaltung
-1. Öffne den Admin-Bereich unter `/admin/index.php` (Link **„Admin“** rechts oben in der App) und melde dich mit deinem persönlichen Zugang an.
+1. Öffne den Admin-Bereich unter `/admin/index.php` (Link **„Admin-Bereich“** unten auf der Startseite der App).
+   - Bei einer komplett frischen Datenbank ohne Admin-Konto erscheint einmalig die Ersteinrichtung zur Anlage des ersten Superadmin-Zugangs.
 2. **Passwort ändern & weitere Konten anlegen:** Öffne unten auf der Admin-Startseite den Bereich **„🔐 Multi-Admin-Verwaltung & Passwort ändern“**.
-   - Ändere nach der Ersteinrichtung unbedingt das eigene Passwort.
    - Lege für Lehrkräfte oder Vermittler:innen eigene Konten mit Rolle `moderator` (Sessions & Exponate verwalten) oder `superadmin` an.
 
 ---
@@ -24,22 +26,23 @@ Klicke oben auf **„40 Exponate“** (`/admin/exhibits.php`):
 
 ---
 
-## 3. Moderierte Gruppen-Session durchführen
-1. **Session anlegen** (`/admin/index.php`):
-   - Bezeichnung eingeben (z. B. *„4B HAK Klagenfurt“*).
-   - **Stationen pro Team** festlegen (z. B. `8–12` für 45 Minuten, bis `40` für Komplett-Tour).
-   - **Selfie-Opt-in** aktivieren oder für strenge Datenschutz-Gruppen deaktivieren.
-   - **Selfie-Auto-Löschung (Min.)** einstellen (Standard: `30` Minuten nach Session-Ende; `0` = sofortige Löschung bei Session-Ende).
-2. **Beamer-Dashboard öffnen:** In der Session-Tabelle auf **„📺 Dashboard“** klicken.
+## 3. Sessions & Gruppen im Überblick
+Auf `/admin/index.php` erscheinen sowohl **admin-geführte Sessions (`Gruppe (Admin)`)** als auch **selbst erstellte Gruppen (`Gruppe (selbst)`)** und **Einzel-Touren (`Frei`)**.
+
+### Moderierte Gruppen-Session anlegen
+1. Bezeichnung eingeben (z. B. *„4B HAK Klagenfurt“*).
+2. **Stationen pro Team** festlegen (z. B. `8–12` für 35–45 Minuten, bis `40` für Komplett-Tour).
+3. **Selfie-Freigabe** aktivieren oder für strenge Datenschutz-Gruppen deaktivieren.
+4. **Selfie-Auto-Löschung (Min.)** einstellen (Standard: `30` Minuten nach Session-Ende; `0` = sofortige Löschung bei Session-Ende).
+5. **Beamer-Dashboard öffnen:** In der Session-Tabelle auf **„📺 Dashboard“** klicken.
    - Über **„🌙 Beamer-Modus“** (kontrastreiches Dunkel-Design) und **„⛶ Vollbild“** optimal für Projektoren darstellen.
    - Teams scannen den großen **Beitritts-QR-Code** am Beamer oder tippen den **4-stelligen Session-Code** ein.
-3. **Quest starten:** Sobald alle Teams in der Lobby sichtbar sind, auf **„▶ Quest für alle starten“** klicken. Alle verbundenen Smartphones wechseln binnen 2–3 Sekunden automatisch ins Spiel.
-   - Teams erhalten automatisch gegeneinander versetzte Routen, um Staus vor einzelnen Tafeln zu vermeiden.
+6. **Quest starten:** Auf **„▶ Quest für alle starten“** klicken. Teams erhalten versetzte Startvorschläge, können bei Bedarf aber jederzeit auf eine andere freie Schautafel ausweichen.
 
 ---
 
-## 4. Live-Moderation, Beenden & Datenschutz (Selfie-Cleanup)
-- **Live-Ansicht:** Ranking, Fortschrittsbalken, aktuelle Schautafel und freigegebene Opt-in-Selfies aktualisieren sich automatisch alle 2,5 Sekunden.
+## 4. Live-Moderation & Datenschutz (Selfie-Cleanup)
+- **Live-Ansicht:** Ranking, Fortschrittsbalken, aktuelle Schautafel und freiwillig freigegebene Fotos (`moderation_status = approved`) aktualisieren sich automatisch alle 2,5 Sekunden.
 - **Selfie-Moderation:** Jedes Foto in der Live-Galerie hat ein **„✖“**-Symbol, mit dem es bei Bedarf sofort aus der Galerie und vom Server gelöscht wird.
 - **Session beenden:** Klicke auf **„⏹ Session beenden“**. Du wirst gefragt, ob alle temporären Team-Selfies dieser Session **sofort** gelöscht werden sollen oder erst nach der eingestellten Ablaufzeit (Auto-Cleanup).
 - **Manuelle Bereinigung:** Mit **„🧹 Selfies löschen“** (im Dashboard) bzw. **„🧹 Abgelaufene Selfies bereinigen“** (in der Übersicht) lassen sich temporäre Selfies jederzeit sofort entfernen.

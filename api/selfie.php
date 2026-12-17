@@ -105,8 +105,8 @@ if (file_put_contents($fullPath, $rawImage) === false) {
 }
 
 $stmt = $db->prepare("
-    INSERT INTO selfies (session_id, team_id, exhibit_id, file_path, opt_in_gallery, caption, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO selfies (session_id, team_id, exhibit_id, file_path, opt_in_gallery, moderation_status, caption, created_at)
+    VALUES (?, ?, ?, ?, ?, 'approved', ?, ?)
 ");
 $stmt->execute([
     (int) $session['id'],

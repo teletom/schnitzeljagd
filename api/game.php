@@ -74,37 +74,24 @@ switch ($action) {
         $prog = $pStmt->fetch();
 
         if (!$prog) {
-            // In Free Mode, allow unlocking any exhibit spontaneously by adding it to the team's route
-            if ($session['mode'] === 'free') {
-                $order = json_decode((string) $team['exhibit_order'], true) ?: [];
-                array_unshift($order, $exhibitId);
-                $db->prepare('UPDATE teams SET exhibit_order = ? WHERE id = ?')
-                    ->execute([json_encode(array_values(array_unique($order))), $teamId]);
-                $db->prepare("INSERT OR IGNORE INTO team_progress (team_id, exhibit_id, status) VALUES (?, ?, 'pending')")
-                    ->execute([$teamId, $exhibitId]);
-                $pStmt->execute([$teamId, $exhibitId]);
-                $prog = $pStmt->fetch();
-            } else {
-                $panelLabel = 'Tafel ' . $exhibit['panel_number'] . ($exhibit['image_slot'] == 1 ? 'A' : 'B');
-                json_response([
-                    'error' => "Das ist {$panelLabel} („{$exhibit['title']}“) – diese Station gehört nicht zu eurer Route. Sucht eure angezeigte Schautafel!",
-                ], 400);
+            if (!empty($session['selected_exhibit_ids'])) {
+                $allowedIds = json_decode((string) $session['selected_exhibit_ids'], true);
+                if (is_array($allowedIds) && count($allowedIds) > 0 && !in_array($exhibitId, array_map('intval', $allowedIds), true)) {
+                    $panelLabel = 'Tafel ' . $exhibit['panel_number'] . ($exhibit['image_slot'] == 1 ? 'A' : 'B');
+                    json_response([
+                        'error' => "Das ist {$panelLabel} („{$exhibit['title']}“) – diese Station ist in dieser Führung nicht ausgewählt.",
+                    ], 400);
+                }
             }
         }
 
-        if ($prog['status'] === 'completed' || $prog['status'] === 'skipped') {
+        if ($prog && ($prog['status'] === 'completed' || $prog['status'] === 'skipped')) {
             json_response([
                 'error' => "Ihr habt „{$exhibit['title']}“ bereits abgeschlossen! Weiter zur nächsten Station.",
             ], 409);
         }
 
-        // Lock any other previously unlocked (uncompleted) station back to pending so only 1 is active
-        $db->prepare("UPDATE team_progress SET status = 'pending' WHERE team_id = ? AND status = 'unlocked' AND exhibit_id != ?")
-            ->execute([$teamId, $exhibitId]);
-
-        $now = gmdate('c');
-        $db->prepare("UPDATE team_progress SET status = 'unlocked', unlocked_at = COALESCE(unlocked_at, ?) WHERE team_id = ? AND exhibit_id = ?")
-            ->execute([$now, $teamId, $exhibitId]);
+        unlock_exhibit_for_team($db, $teamId, $exhibitId);
 
         // Refresh team row and return full game state
         $tStmt->execute([$token]);
@@ -198,10 +185,15 @@ switch ($action) {
         } elseif ($taskType === 'selfie') {
             $isCorrect = true;
             $hasSelfie = !empty($input['selfie_id']);
-            $pointsEarned = $hasSelfie ? $basePoints : (int) round($basePoints * 0.7);
-            $feedback = $hasSelfie
-                ? "Stark nachgestellt! Collage gespeichert (+{$pointsEarned} Punkte)."
-                : "Station ohne Foto-Upload abgeschlossen (+{$pointsEarned} Punkte).";
+            $collageCreated = !empty($input['collage_created']);
+            $pointsEarned = ($hasSelfie || $collageCreated) ? $basePoints : (int) round($basePoints * 0.7);
+            if ($hasSelfie) {
+                $feedback = "Stark nachgestellt! Collage gespeichert und für die Galerie freigegeben (+{$pointsEarned} Punkte).";
+            } elseif ($collageCreated) {
+                $feedback = "Stark nachgestellt! Collage auf eurem Gerät erstellt (+{$pointsEarned} Punkte).";
+            } else {
+                $feedback = "Station ohne Foto abgeschlossen (+{$pointsEarned} Punkte).";
+            }
         } else {
             $isCorrect = true;
             $pointsEarned = $basePoints;
@@ -235,11 +227,8 @@ switch ($action) {
             $totals->execute([$teamId]);
             $agg = $totals->fetch();
 
-            $remaining = (int) $db->query(
-                "SELECT COUNT(*) FROM team_progress WHERE team_id = {$teamId} AND status IN ('pending', 'unlocked')"
-            )->fetchColumn();
-
-            $finishedAt = $remaining === 0 ? $now : null;
+            [$goalTasks] = session_goal_info($db, $session);
+            $finishedAt = ((int) $agg['done_count'] >= $goalTasks) ? $now : null;
             $db->prepare("
                 UPDATE teams
                 SET score = ?, completed_count = ?, total_time_sec = ?, finished_at = COALESCE(finished_at, ?), last_seen_at = ?
@@ -285,10 +274,12 @@ switch ($action) {
         $db->prepare("UPDATE team_progress SET status = 'skipped', completed_at = ? WHERE team_id = ? AND exhibit_id = ? AND status != 'completed'")
             ->execute([gmdate('c'), $teamId, $exhibitId]);
 
+        $touchedCount = (int) $db->query("SELECT COUNT(*) FROM team_progress WHERE team_id = {$teamId}")->fetchColumn();
         $remaining = (int) $db->query(
             "SELECT COUNT(*) FROM team_progress WHERE team_id = {$teamId} AND status IN ('pending', 'unlocked')"
         )->fetchColumn();
-        if ($remaining === 0) {
+        [, , $allowedPoolCount] = session_goal_info($db, $session);
+        if ($remaining === 0 && $touchedCount >= $allowedPoolCount) {
             $db->prepare('UPDATE teams SET finished_at = COALESCE(finished_at, ?) WHERE id = ?')
                 ->execute([gmdate('c'), $teamId]);
         }
@@ -300,6 +291,22 @@ switch ($action) {
 
     default:
         json_response(['error' => 'Unbekannte Aktion für api/game.php'], 400);
+}
+
+function session_goal_info(PDO $db, array $session): array
+{
+    $activeExhibitCount = (int) $db->query('SELECT COUNT(*) FROM exhibits WHERE is_active = 1')->fetchColumn();
+    $allowedPoolCount = $activeExhibitCount;
+    $selectedIds = null;
+    if (!empty($session['selected_exhibit_ids'])) {
+        $decodedSel = json_decode((string) $session['selected_exhibit_ids'], true);
+        if (is_array($decodedSel) && count($decodedSel) > 0) {
+            $selectedIds = array_values(array_unique(array_map('intval', $decodedSel)));
+            $allowedPoolCount = count($selectedIds);
+        }
+    }
+    $goalTasks = max(1, min((int) $session['task_count'], max(1, $allowedPoolCount)));
+    return [$goalTasks, $activeExhibitCount, $allowedPoolCount, $selectedIds];
 }
 
 function build_game_state(PDO $db, array $session, array $team): array
@@ -391,6 +398,57 @@ function build_game_state(PDO $db, array $session, array $team): array
     $rankIds = $rankStmt->fetchAll(PDO::FETCH_COLUMN);
     $rank = array_search($teamId, array_map('intval', $rankIds), true);
 
+    [$goalTasks, $activeExhibitCount, $allowedPoolCount, $selectedIds] = session_goal_info($db, $session);
+
+    // If all planned pending stations were done or skipped, suggest any remaining active exhibit for bonus play
+    if ($nextPending === null) {
+        $touchedIds = array_keys($rowsByExId);
+        if ($selectedIds !== null) {
+            $candidateIds = array_values(array_diff($selectedIds, $touchedIds));
+            if (count($candidateIds) > 0) {
+                $placeholders = implode(',', array_fill(0, count($candidateIds), '?'));
+                $cStmt = $db->prepare("SELECT id, panel_number, image_slot, title, year_label, era, task_type, points, detail_image_path FROM exhibits WHERE is_active = 1 AND id IN ($placeholders) ORDER BY panel_number ASC, image_slot ASC");
+                $cStmt->execute($candidateIds);
+                $candidates = $cStmt->fetchAll();
+            } else {
+                $candidates = [];
+            }
+        } else {
+            if (count($touchedIds) > 0) {
+                $placeholders = implode(',', array_fill(0, count($touchedIds), '?'));
+                $cStmt = $db->prepare("SELECT id, panel_number, image_slot, title, year_label, era, task_type, points, detail_image_path FROM exhibits WHERE is_active = 1 AND id NOT IN ($placeholders) ORDER BY panel_number ASC, image_slot ASC");
+                $cStmt->execute($touchedIds);
+                $candidates = $cStmt->fetchAll();
+            } else {
+                $candidates = $db->query('SELECT id, panel_number, image_slot, title, year_label, era, task_type, points, detail_image_path FROM exhibits WHERE is_active = 1 ORDER BY panel_number ASC, image_slot ASC')->fetchAll();
+            }
+        }
+        if (count($candidates) > 0) {
+            $pick = $candidates[$teamId % count($candidates)];
+            $slotLetter = ((int) $pick['image_slot'] === 1) ? 'A' : 'B';
+            $nextPending = [
+                'exhibit_id' => (int) $pick['id'],
+                'panel_number' => (int) $pick['panel_number'],
+                'image_slot' => (int) $pick['image_slot'],
+                'panel_label' => 'Tafel ' . $pick['panel_number'] . $slotLetter,
+                'title' => $pick['title'],
+                'year_label' => $pick['year_label'],
+                'era' => $pick['era'],
+                'task_type' => $pick['task_type'],
+                'task_type_label' => task_type_label((string) $pick['task_type']),
+                'points' => (int) $pick['points'],
+                'status' => 'pending',
+                'points_earned' => 0,
+                'detail_image_path' => $pick['task_type'] === 'detail' ? $pick['detail_image_path'] : null,
+            ];
+        }
+    }
+
+    $completedCount = (int) $team['completed_count'];
+    $allExhausted = ($unlockedTask === null && $nextPending === null);
+    $goalReached = ($completedCount >= $goalTasks) || ($team['finished_at'] !== null) || $allExhausted;
+    $canContinueBonus = ($goalReached && !$allExhausted && $completedCount < $allowedPoolCount && $session['status'] === 'active');
+
     return [
         'ok' => true,
         'server_time' => gmdate('c'),
@@ -400,6 +458,8 @@ function build_game_state(PDO $db, array $session, array $team): array
             'title' => $session['title'],
             'mode' => $session['mode'],
             'status' => $session['status'],
+            'group_tag' => $session['group_tag'] ?? null,
+            'is_public_join' => (bool) ($session['is_public_join'] ?? 1),
             'allow_selfie_optin' => (bool) $session['allow_selfie_optin'],
         ],
         'team' => [
@@ -407,12 +467,16 @@ function build_game_state(PDO $db, array $session, array $team): array
             'name' => $team['name'],
             'avatar_color' => $team['avatar_color'],
             'score' => (int) $team['score'],
-            'completed_count' => (int) $team['completed_count'],
-            'total_tasks' => count($route),
+            'completed_count' => $completedCount,
+            'goal_tasks' => $goalTasks,
+            'total_tasks' => $goalTasks,
             'total_time_sec' => (int) $team['total_time_sec'],
             'rank' => $rank !== false ? ($rank + 1) : 1,
             'team_total' => count($rankIds),
-            'finished' => $team['finished_at'] !== null || ($unlockedTask === null && $nextPending === null),
+            'goal_reached' => $goalReached,
+            'finished' => ($session['status'] === 'finished'),
+            'active_exhibit_count' => $activeExhibitCount,
+            'can_continue_bonus' => $canContinueBonus,
         ],
         'active_task' => $unlockedTask,
         'next_target' => $nextPending,
