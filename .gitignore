@@ -11,6 +11,7 @@ uploads/
 .env
 .env.*
 config.local.php
+localdev.md
 .htpasswd
 sftp.json
 
